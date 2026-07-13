@@ -1,0 +1,1276 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Generador de Carta Gantt</title>
+  <style>
+    :root {
+      --navy: #003057;
+      --blue: #0070c0;
+      --sky: #009fdb;
+      --ink: #102a43;
+      --muted: #62778a;
+      --line: #d7e1e8;
+      --soft: #f3f6f8;
+      --paper: #ffffff;
+      --danger: #b42318;
+      --warning: #a15c00;
+      --success: #107c41;
+      --focus: #ffb000;
+      --shadow: 0 18px 48px rgba(0, 48, 87, .12);
+      font-family: Inter, Aptos, Calibri, Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html { min-width: 320px; background: #e9eff3; }
+    body { margin: 0; color: var(--ink); background: #e9eff3; font-size: 14px; }
+    button, input, select, textarea { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: not-allowed; opacity: .48; }
+    :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+    .hidden { display: none !important; }
+
+    .app-topbar {
+      min-height: 68px;
+      display: grid;
+      grid-template-columns: minmax(245px, 1fr) minmax(230px, 420px) auto;
+      gap: 18px;
+      align-items: center;
+      padding: 11px 22px;
+      color: white;
+      background: var(--navy);
+      border-bottom: 4px solid var(--sky);
+    }
+    .app-brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .brand-mark { display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid rgba(255,255,255,.38); border-radius: 9px; background: rgba(255,255,255,.08); font: 800 15px/1 JetBrains Mono, Consolas, monospace; }
+    .app-brand strong { display: block; font-size: 16px; letter-spacing: -.01em; }
+    .app-brand small { display: block; margin-top: 2px; color: #cbeeff; font-size: 11px; }
+    .project-switcher { min-width: 0; }
+    .project-switcher label { display: block; margin-bottom: 4px; color: #cbeeff; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+    .project-switcher select { width: 100%; min-height: 38px; padding: 7px 34px 7px 10px; color: white; border: 1px solid rgba(255,255,255,.34); border-radius: 7px; background: #0a416d; }
+    .top-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+    .button {
+      min-height: 38px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 8px 13px;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      color: white;
+      background: var(--blue);
+      font-weight: 750;
+      font-size: 12px;
+      line-height: 1.15;
+      transition: transform .16s ease, box-shadow .16s ease, background .16s ease;
+    }
+    .button:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(0,48,87,.18); }
+    .button.secondary { color: var(--navy); border-color: #b9ccd9; background: white; }
+    .button.ghost { color: inherit; border-color: currentColor; background: transparent; }
+    .app-topbar .button.ghost { color: white; border-color: rgba(255,255,255,.45); }
+    .button.danger { color: var(--danger); border-color: #f1b7b2; background: #fff7f6; }
+    .button.compact { min-height: 31px; padding: 6px 9px; font-size: 11px; }
+    .icon-button { width: 31px; min-width: 31px; height: 31px; padding: 0; border: 1px solid #c7d6df; border-radius: 6px; color: var(--navy); background: white; font-weight: 850; }
+    .icon-button:hover { background: #eaf6fc; }
+
+    .app-shell { min-height: calc(100vh - 68px); display: grid; grid-template-columns: 430px minmax(0, 1fr); }
+    .control-panel { position: relative; z-index: 3; display: grid; grid-template-columns: 96px minmax(0,1fr); background: white; border-right: 1px solid #c9d8e1; box-shadow: 10px 0 30px rgba(0,48,87,.07); }
+    .section-nav { padding: 16px 8px; background: #f1f6f9; border-right: 1px solid #d9e3e9; }
+    .section-nav button { width: 100%; min-height: 64px; margin-bottom: 8px; padding: 8px 5px; border: 1px solid transparent; border-radius: 8px; color: #536c7f; background: transparent; font-size: 10px; font-weight: 800; line-height: 1.2; }
+    .section-nav button span { display: grid; place-items: center; width: 25px; height: 25px; margin: 0 auto 5px; border-radius: 50%; color: white; background: #7891a3; font-family: JetBrains Mono, Consolas, monospace; }
+    .section-nav button.active { color: var(--navy); border-color: #b7dced; background: white; box-shadow: 0 5px 14px rgba(0,48,87,.08); }
+    .section-nav button.active span { background: var(--blue); }
+    .panel-content { height: calc(100vh - 68px); overflow: auto; padding: 22px 22px 42px; }
+    .panel-section { display: none; }
+    .panel-section.active { display: block; animation: panelIn .2s ease both; }
+    @keyframes panelIn { from { opacity: 0; transform: translateY(5px); } }
+    .eyebrow { margin: 0 0 6px; color: var(--blue); font: 800 10px/1.2 JetBrains Mono, Consolas, monospace; letter-spacing: .12em; text-transform: uppercase; }
+    h1, h2, h3, p { margin-top: 0; }
+    .panel-title { margin-bottom: 6px; color: var(--navy); font-size: 25px; letter-spacing: -.025em; }
+    .panel-intro { margin-bottom: 20px; color: var(--muted); font-size: 12px; line-height: 1.55; }
+
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; }
+    .field { min-width: 0; }
+    .field.full { grid-column: 1 / -1; }
+    .field label, .field-label { display: block; margin: 0 0 5px; color: #365469; font-size: 11px; font-weight: 780; }
+    .required::after { content: " *"; color: var(--danger); }
+    .field input, .field select, .field textarea {
+      width: 100%; min-height: 39px; padding: 8px 10px;
+      border: 1px solid #bfcfd9; border-radius: 6px; color: var(--ink); background: white;
+    }
+    .field textarea { min-height: 76px; resize: vertical; line-height: 1.45; }
+    .field input:invalid { border-color: #dc8f88; }
+    .field small, .help { display: block; margin-top: 5px; color: var(--muted); font-size: 10px; line-height: 1.45; }
+    .section-card { margin-top: 18px; padding: 16px; border: 1px solid #d5e1e8; border-radius: 10px; background: #fbfdfe; }
+    .section-card h3 { margin-bottom: 10px; color: var(--navy); font-size: 14px; }
+    .section-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+    .section-card-head h3 { margin: 0; }
+    .action-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 15px; }
+
+    .logo-upload-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .logo-upload { min-width: 0; padding: 10px; border: 1px dashed #a8bfce; border-radius: 8px; background: white; text-align: center; }
+    .logo-upload img { width: 100%; height: 54px; object-fit: contain; display: block; margin-bottom: 7px; }
+    .logo-upload .logo-placeholder { height: 54px; display: grid; place-items: center; margin-bottom: 7px; color: #8095a4; background: #f1f5f7; font-size: 10px; }
+    .logo-upload input { width: 100%; font-size: 10px; }
+
+    .summary-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 16px 0; }
+    .mini-stat { padding: 10px; border: 1px solid #d5e2e9; border-radius: 8px; background: white; }
+    .mini-stat span { display: block; color: var(--muted); font-size: 9px; font-weight: 700; text-transform: uppercase; }
+    .mini-stat strong { display: block; margin-top: 4px; color: var(--navy); font: 800 16px/1 JetBrains Mono, Consolas, monospace; }
+
+    .phase-list { display: grid; gap: 8px; }
+    .phase-item { display: grid; grid-template-columns: 34px 22px minmax(78px,1fr) 36px auto; gap: 7px; align-items: center; padding: 8px; border: 1px solid #d3e0e7; border-radius: 8px; background: white; }
+    .phase-item .icon-button { width: 25px; min-width: 25px; height: 29px; }
+    .phase-item input[type="color"] { width: 34px; height: 34px; padding: 2px; border: 1px solid #bfcfd9; border-radius: 6px; background: white; }
+    .phase-item input[type="text"] { width: 100%; height: 34px; padding: 6px 8px; border: 1px solid #bfcfd9; border-radius: 6px; }
+    .phase-count { color: var(--muted); font: 700 10px/1.2 JetBrains Mono, Consolas, monospace; }
+    .row-actions { display: flex; gap: 4px; }
+    .empty-editor { padding: 18px; border: 1px dashed #abc1cf; border-radius: 8px; color: var(--muted); background: white; text-align: center; font-size: 11px; line-height: 1.5; }
+
+    .task-table-wrap { width: 100%; overflow-x: auto; border: 1px solid #d4e1e8; border-radius: 9px; background: white; }
+    .task-table { width: max-content; min-width: 100%; border-collapse: collapse; font-size: 10px; }
+    .task-table th { position: sticky; top: 0; z-index: 1; padding: 8px 6px; color: white; background: var(--navy); text-align: left; white-space: nowrap; }
+    .task-table td { padding: 6px; border-bottom: 1px solid #e2e9ed; vertical-align: top; }
+    .task-table tr:last-child td { border-bottom: 0; }
+    .task-table input, .task-table select { min-width: 96px; height: 33px; padding: 5px 7px; border: 1px solid #bdcdd7; border-radius: 5px; background: white; }
+    .task-table .task-name-input { min-width: 170px; }
+    .task-table .responsible-input { min-width: 135px; }
+    .task-table .notes-input { min-width: 180px; }
+    .task-table .initials-input { min-width: 55px; width: 55px; text-transform: uppercase; }
+    .task-table input[type="date"] { min-width: 122px; }
+    .task-table input[type="number"] { min-width: 76px; width: 76px; }
+    .task-table .invalid-cell { border-color: var(--danger); background: #fff7f6; }
+
+    .custom-field-item { display: grid; grid-template-columns: minmax(112px,1fr) 96px 112px auto; gap: 7px; padding: 10px 0; border-top: 1px solid #dde6eb; align-items: end; }
+    .custom-field-item:first-child { border-top: 0; }
+    .custom-field-item input[type="text"], .custom-field-item select { width: 100%; height: 34px; padding: 5px 7px; border: 1px solid #bdcdd7; border-radius: 5px; }
+    .custom-checks { display: flex; gap: 9px; grid-column: 1 / -1; flex-wrap: wrap; }
+    .check-label { display: inline-flex; align-items: center; gap: 5px; color: #456176; font-size: 10px; font-weight: 700; }
+    .check-label input { width: 16px; height: 16px; accent-color: var(--blue); }
+
+    .design-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+    .color-field { display: grid; grid-template-columns: 42px 1fr; align-items: center; gap: 7px; }
+    .color-field input[type="color"] { width: 42px; height: 36px; padding: 2px; border: 1px solid #bdcdd7; border-radius: 6px; background: white; }
+    .toggle-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .toggle-card { display: flex; gap: 8px; align-items: center; min-height: 40px; padding: 8px; border: 1px solid #d4e1e8; border-radius: 7px; background: white; font-size: 10px; font-weight: 700; }
+    .toggle-card input { width: 17px; height: 17px; accent-color: var(--blue); }
+
+    .notice { padding: 12px 13px; border-left: 4px solid var(--blue); border-radius: 4px 8px 8px 4px; background: #eaf6fc; color: #24475f; font-size: 11px; line-height: 1.5; }
+    .notice.warning { border-left-color: #d17b00; background: #fff8e8; color: #68420b; }
+    .notice.success { border-left-color: var(--success); background: #ecf8f1; color: #175b35; }
+    .danger-zone { border-color: #efc4c0; background: #fffafa; }
+
+    .preview-pane { min-width: 0; padding: 18px; overflow: hidden; background: #e9eff3; }
+    .preview-toolbar { min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 12px; }
+    .preview-toolbar-left { min-width: 0; }
+    .preview-toolbar h2 { margin: 0; color: var(--navy); font-size: 15px; }
+    .preview-toolbar p { margin: 3px 0 0; color: var(--muted); font-size: 10px; }
+    .preview-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+    .scale-control { display: flex; align-items: center; gap: 7px; padding: 5px 8px; border: 1px solid #c4d4dd; border-radius: 7px; background: white; }
+    .scale-control label { color: var(--muted); font-size: 10px; font-weight: 700; }
+    .scale-control select { border: 0; color: var(--navy); background: transparent; font-size: 11px; font-weight: 750; }
+
+    .validation-banner { display: none; align-items: flex-start; gap: 8px; margin-bottom: 10px; padding: 10px 12px; border: 1px solid #ecc47d; border-radius: 7px; color: #68420b; background: #fff8e8; font-size: 11px; line-height: 1.4; }
+    .validation-banner.visible { display: flex; }
+
+    .gantt-card {
+      --header-color: #0b4f7f;
+      --background-color: #ffffff;
+      --grid-color: #d8dee4;
+      --bar-color: #36c4df;
+      --progress-color: #5b67c8;
+      --title-color: #ffffff;
+      --header-text-color: #ffffff;
+      --content-text-color: #16354b;
+      --progress-text-color: #ffffff;
+      --title-font: Arial, sans-serif;
+      --body-font: Arial, sans-serif;
+      --base-font-size: 12px;
+      --row-height: 48px;
+      --bar-height: 22px;
+      --bar-radius: 2px;
+      --task-col: 260px;
+      --resp-col: 88px;
+      --screen-width: 780px;
+      color: var(--content-text-color);
+      background: var(--background-color);
+      border: 1px solid #bacbd6;
+      box-shadow: var(--shadow);
+      font-family: var(--body-font);
+      font-size: var(--base-font-size);
+    }
+    .chart-brand-header { min-height: 112px; display: grid; grid-template-columns: 190px minmax(0,1fr) 190px; gap: 18px; align-items: center; padding: 18px 22px; color: white; background: var(--header-color); border-bottom: 5px solid var(--bar-color); }
+    .chart-logo { width: 100%; height: 62px; object-fit: contain; filter: drop-shadow(0 2px 4px rgba(0,0,0,.12)); }
+    .chart-logo.right { justify-self: end; }
+    .chart-logo-placeholder { width: 100%; height: 56px; display: grid; place-items: center; border: 1px dashed rgba(255,255,255,.35); border-radius: 5px; color: rgba(255,255,255,.68); font: 700 9px/1.3 JetBrains Mono, Consolas, monospace; text-transform: uppercase; }
+    .chart-heading { min-width: 0; text-align: center; }
+    .chart-heading .institution { margin: 0 0 5px; color: var(--header-text-color); opacity: .82; font-size: .84em; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
+    .chart-heading h1 { margin: 0; color: var(--title-color); font-family: var(--title-font); font-size: 2.35em; line-height: 1.05; letter-spacing: -.025em; text-transform: uppercase; overflow-wrap: anywhere; }
+    .chart-heading .subtitle { margin: 7px 0 0; color: var(--header-text-color); opacity: .88; font-size: .9em; }
+
+    .chart-summary { display: grid; grid-template-columns: minmax(0,1.8fr) repeat(3, minmax(115px,.7fr)); border-bottom: 1px solid var(--grid-color); background: #f7f9fa; }
+    .chart-summary-item { min-height: 68px; padding: 13px 16px; border-right: 1px solid var(--grid-color); }
+    .chart-summary-item:last-child { border-right: 0; }
+    .chart-summary-item span { display: block; margin-bottom: 5px; color: var(--content-text-color); opacity: .62; font-size: .72em; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; }
+    .chart-summary-item strong { display: block; color: var(--content-text-color); font-size: 1.03em; overflow-wrap: anywhere; }
+    .overall-progress { display: flex; align-items: center; gap: 10px; }
+    .overall-progress-track { flex: 1; height: 9px; overflow: hidden; border-radius: 999px; background: #dfe6ea; }
+    .overall-progress-fill { height: 100%; border-radius: inherit; background: var(--progress-color); }
+    .overall-progress-value { color: var(--content-text-color); font: 850 1.05em/1 JetBrains Mono, Consolas, monospace; }
+
+    .gantt-viewport { width: 100%; overflow: auto; }
+    .gantt-board { min-width: calc(var(--task-col) + var(--screen-width) + var(--resp-col)); background: white; }
+    .gantt-line { display: grid; grid-template-columns: var(--task-col) minmax(var(--screen-width), 1fr) var(--resp-col); }
+    .gantt-header { position: sticky; top: 0; z-index: 4; min-height: 58px; color: white; background: var(--header-color); }
+    .gantt-corner, .gantt-resp-head { position: sticky; z-index: 6; display: flex; align-items: center; padding: 11px 14px; color: var(--header-text-color); background: var(--header-color); font-size: .74em; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
+    .gantt-corner { left: 0; border-right: 1px solid rgba(255,255,255,.22); }
+    .gantt-resp-head { right: 0; justify-content: center; border-left: 1px solid rgba(255,255,255,.22); text-align: center; }
+    .period-track { min-width: 0; display: flex; background: var(--header-color); }
+    .period-cell { min-width: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 7px 3px; border-right: 1px solid rgba(127,127,127,.28); color: var(--header-text-color); text-align: center; }
+    .period-cell b { font-size: .73em; line-height: 1.15; white-space: nowrap; }
+    .period-cell small { margin-top: 3px; color: var(--header-text-color); opacity: .68; font: 600 .64em/1 JetBrains Mono, Consolas, monospace; white-space: nowrap; }
+    .phase-line { min-height: 34px; background: #e8edf0; border-bottom: 1px solid white; }
+    .phase-label { position: sticky; left: 0; z-index: 3; display: flex; align-items: center; gap: 8px; padding: 7px 13px; color: white; background: var(--phase-color); font-family: var(--title-font); font-size: .82em; font-weight: 800; text-transform: uppercase; }
+    .phase-swatch { width: 8px; height: 8px; border-radius: 50%; background: white; opacity: .85; }
+    .phase-timeline { background: linear-gradient(90deg, color-mix(in srgb, var(--phase-color) 12%, white), #eef1f3); }
+    .phase-resp { position: sticky; right: 0; z-index: 2; background: #e8edf0; }
+    .task-line { min-height: var(--row-height); border-bottom: 1px solid white; background: #eef1f3; }
+    .task-line:nth-child(even) { background: #e7ebee; }
+    .task-label { position: sticky; left: 0; z-index: 3; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 7px 12px 7px 20px; border-right: 1px solid white; background: inherit; }
+    .task-name { display: flex; align-items: flex-start; gap: 7px; color: var(--content-text-color); font-size: .84em; font-weight: 750; line-height: 1.2; }
+    .task-name::before { content: ""; flex: 0 0 auto; width: 5px; height: 5px; margin-top: 4px; border-radius: 50%; background: var(--phase-color); }
+    .task-meta { margin: 4px 0 0 12px; color: var(--content-text-color); opacity: .6; font: 600 .66em/1.25 JetBrains Mono, Consolas, monospace; }
+    .custom-tags { display: flex; gap: 4px; flex-wrap: wrap; margin: 4px 0 0 12px; }
+    .custom-tag { max-width: 100%; padding: 2px 5px; border: 1px solid #c7d3da; border-radius: 3px; color: #526c7c; background: rgba(255,255,255,.55); font-size: .62em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .task-track { position: relative; min-height: var(--row-height); overflow: hidden; background-image: linear-gradient(to right, transparent calc(100% - 1px), var(--grid-color) calc(100% - 1px)); background-size: calc(100% / var(--segments)) 100%; }
+    .task-bar { position: absolute; top: 50%; height: var(--bar-height); transform: translateY(-50%); overflow: hidden; border: 1px solid color-mix(in srgb, var(--phase-color) 60%, white); border-radius: var(--bar-radius); background: color-mix(in srgb, var(--phase-color) 32%, white); box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); }
+    .task-bar-progress { height: 100%; background: var(--progress-color); opacity: .94; }
+    .task-progress-label { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--progress-text-color); font: 850 .68em/1 JetBrains Mono, Consolas, monospace; text-shadow: 0 1px 2px rgba(0,0,0,.35); }
+    .today-line { position: absolute; top: 0; bottom: 0; width: 2px; background: #ef7d00; box-shadow: 0 0 0 1px rgba(255,255,255,.65); pointer-events: none; z-index: 2; }
+    .task-responsible { position: sticky; right: 0; z-index: 3; display: grid; place-items: center; border-left: 1px solid white; background: inherit; }
+    .avatar { width: 31px; height: 31px; display: grid; place-items: center; border-radius: 50%; color: white; background: #f28c00; font: 850 .7em/1 JetBrains Mono, Consolas, monospace; box-shadow: 0 1px 3px rgba(0,0,0,.16); text-transform: uppercase; }
+    .status-mark { position: absolute; right: 4px; bottom: 3px; padding: 1px 3px; border-radius: 2px; color: #385569; background: rgba(255,255,255,.82); font-size: .52em; }
+
+    .chart-empty { min-height: 340px; display: grid; place-items: center; padding: 50px; background: #f8fafb; text-align: center; }
+    .chart-empty-inner { max-width: 440px; }
+    .chart-empty-icon { width: 54px; height: 54px; display: grid; place-items: center; margin: 0 auto 16px; border-radius: 50%; color: white; background: var(--header-color); font: 850 22px/1 JetBrains Mono, Consolas, monospace; }
+    .chart-empty h2 { margin-bottom: 8px; color: var(--content-text-color); font-family: var(--title-font); font-size: 1.5em; }
+    .chart-empty p { margin: 0; color: var(--content-text-color); opacity: .66; line-height: 1.55; }
+    .chart-footer { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; padding: 12px 16px; border-top: 1px solid var(--grid-color); color: var(--content-text-color); background: #f8fafb; font-size: .69em; line-height: 1.4; }
+    .chart-footer strong { color: var(--content-text-color); }
+    .legend { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+    .legend-swatch { width: 17px; height: 7px; border-radius: 2px; background: var(--legend-color); }
+
+    .final-mode .app-topbar, .final-mode .control-panel, .final-mode .preview-toolbar-left, .final-mode .validation-banner { display: none !important; }
+    .final-mode .app-shell { display: block; min-height: 100vh; }
+    .final-mode .preview-pane { min-height: 100vh; padding: 16px; overflow: auto; }
+    .final-mode .preview-toolbar { justify-content: flex-end; }
+    .final-mode .gantt-card { max-width: 1800px; margin: 0 auto; }
+    .final-mode .scale-control { display: none; }
+
+    .toast-region { position: fixed; z-index: 100; right: 18px; bottom: 18px; width: min(380px, calc(100vw - 36px)); display: grid; gap: 8px; pointer-events: none; }
+    .toast { padding: 12px 14px; border: 1px solid #b9cdd9; border-left: 5px solid var(--blue); border-radius: 8px; color: #24475f; background: white; box-shadow: 0 12px 30px rgba(0,48,87,.18); font-size: 11px; line-height: 1.45; animation: toastIn .2s ease both; }
+    .toast.error { border-left-color: var(--danger); }
+    .toast.success { border-left-color: var(--success); }
+    .toast.warning { border-left-color: #d17b00; }
+    @keyframes toastIn { from { opacity: 0; transform: translateY(8px); } }
+
+    @media (max-width: 1120px) {
+      .app-shell { grid-template-columns: 390px minmax(0,1fr); }
+      .control-panel { grid-template-columns: 84px minmax(0,1fr); }
+      .chart-brand-header { grid-template-columns: 130px minmax(0,1fr) 130px; }
+      .chart-heading h1 { font-size: 2em; }
+    }
+    @media (max-width: 860px) {
+      .app-topbar { grid-template-columns: 1fr auto; }
+      .project-switcher { grid-column: 1 / -1; grid-row: 2; }
+      .app-shell { display: block; }
+      .control-panel { display: block; border-right: 0; }
+      .section-nav { position: sticky; top: 0; z-index: 10; display: grid; grid-template-columns: repeat(4,1fr); gap: 5px; padding: 7px; border-right: 0; border-bottom: 1px solid #d5e1e8; }
+      .section-nav button { min-height: 48px; margin: 0; }
+      .section-nav button span { display: none; }
+      .panel-content { height: auto; max-height: none; }
+      .preview-pane { padding: 12px; }
+      .chart-brand-header { grid-template-columns: 86px minmax(0,1fr) 86px; padding: 13px; }
+      .chart-logo { height: 44px; }
+      .chart-summary { grid-template-columns: 1fr 1fr; }
+      .chart-summary-item { border-bottom: 1px solid var(--grid-color); }
+    }
+    @media (max-width: 580px) {
+      .app-topbar { padding: 10px; }
+      .app-brand small { display: none; }
+      .top-actions .button { padding: 7px 9px; }
+      .panel-content { padding: 18px 14px 34px; }
+      .form-grid, .design-grid, .logo-upload-grid, .toggle-grid { grid-template-columns: 1fr; }
+      .field.full { grid-column: auto; }
+      .section-nav button { font-size: 9px; }
+      .preview-toolbar { align-items: flex-start; flex-direction: column; }
+      .preview-actions { width: 100%; justify-content: flex-start; }
+      .chart-brand-header { grid-template-columns: 1fr; text-align: center; }
+      .chart-logo, .chart-logo.right { max-width: 160px; justify-self: center; }
+      .chart-heading h1 { font-size: 1.65em; }
+      .chart-summary { grid-template-columns: 1fr; }
+      .chart-summary-item { border-right: 0; }
+    }
+
+    @media print {
+      html, body { width: 100%; min-width: 0; margin: 0 !important; background: white !important; }
+      body { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+      .no-print, .app-topbar, .control-panel, .preview-toolbar, .validation-banner, .toast-region { display: none !important; }
+      .app-shell { display: block !important; min-height: 0; }
+      .preview-pane { padding: 0 !important; overflow: visible !important; background: white !important; }
+      .gantt-card { width: 100% !important; max-width: none !important; margin: 0 !important; border: 0 !important; box-shadow: none !important; font-size: 8.5px !important; }
+      .chart-brand-header { min-height: 24mm; padding: 4mm 5mm; grid-template-columns: 35mm minmax(0,1fr) 35mm; }
+      .chart-logo { height: 15mm; }
+      .chart-summary-item { min-height: 14mm; padding: 3mm; }
+      .gantt-viewport { overflow: visible !important; }
+      .gantt-board { min-width: 0 !important; width: 100% !important; }
+      .gantt-line { grid-template-columns: 38mm minmax(0,1fr) var(--resp-col) !important; break-inside: avoid; }
+      .gantt-header, .gantt-corner, .gantt-resp-head, .task-label, .task-responsible, .phase-label, .phase-resp { position: static !important; }
+      .gantt-header { min-height: 12mm; }
+      .task-line { min-height: 8.5mm; }
+      .task-track { min-height: 8.5mm; }
+      .task-bar { height: 4.5mm; }
+      .avatar { width: 6mm; height: 6mm; }
+      .chart-footer { padding: 3mm 4mm; }
+    }
+  </style>
+  <style id="dynamicPageStyle">@page { size: A4 landscape; margin: 8mm; }</style>
+  <style id="customFontStyle"></style>
+</head>
+<body>
+  <header class="app-topbar no-print">
+    <div class="app-brand">
+      <div class="brand-mark" aria-hidden="true">CG</div>
+      <div><strong>Generador de Carta Gantt</strong><small>Planificación y seguimiento de proyectos</small></div>
+    </div>
+    <div class="project-switcher">
+      <label for="projectSelector">Proyecto activo</label>
+      <select id="projectSelector" aria-label="Seleccionar proyecto"></select>
+    </div>
+    <div class="top-actions">
+      <button class="button ghost compact" id="newProjectBtn" type="button">+ Nuevo</button>
+      <button class="button ghost compact" id="duplicateProjectBtn" type="button">Duplicar</button>
+      <button class="button ghost compact" id="exportProjectTopBtn" type="button">Respaldar</button>
+    </div>
+  </header>
+
+  <main class="app-shell">
+    <aside class="control-panel no-print" aria-label="Edición del proyecto">
+      <nav class="section-nav" aria-label="Secciones de la herramienta">
+        <button class="active" type="button" data-section-target="projectSection"><span>01</span>Proyecto</button>
+        <button type="button" data-section-target="planSection"><span>02</span>Plan de trabajo</button>
+        <button type="button" data-section-target="designSection"><span>03</span>Personalizar</button>
+        <button type="button" data-section-target="dataSection"><span>04</span>Datos</button>
+      </nav>
+
+      <div class="panel-content">
+        <section class="panel-section active" id="projectSection">
+          <p class="eyebrow">01 / Identificación</p>
+          <h2 class="panel-title">Datos del proyecto</h2>
+          <p class="panel-intro">Complete la identificación general. Los cambios se reflejan de inmediato en la carta Gantt.</p>
+
+          <div class="form-grid">
+            <div class="field full"><label class="required" for="projectTitle">Nombre del proyecto</label><input id="projectTitle" data-project-field="title" type="text" maxlength="180" placeholder="Ingrese el nombre oficial"></div>
+            <div class="field full"><label for="projectInstitution">Institución o unidad</label><input id="projectInstitution" data-project-field="institution" type="text" maxlength="160" placeholder="Nombre de la institución, dirección o departamento"></div>
+            <div class="field full"><label for="projectSubtitle">Subtítulo o periodo</label><input id="projectSubtitle" data-project-field="subtitle" type="text" maxlength="180" placeholder="Ej.: Plan de implementación 2026"></div>
+            <div class="field"><label for="projectManager">Gestor o gestora</label><input id="projectManager" data-project-field="manager" type="text" maxlength="120" placeholder="Nombre completo"></div>
+            <div class="field"><label for="projectStatus">Estado general</label><select id="projectStatus" data-project-field="status"><option value="Planificación">Planificación</option><option value="En ejecución">En ejecución</option><option value="En pausa">En pausa</option><option value="Finalizado">Finalizado</option></select></div>
+            <div class="field"><label for="projectStart">Inicio general</label><input id="projectStart" data-project-field="start" type="date"></div>
+            <div class="field"><label for="projectEnd">Término general</label><input id="projectEnd" data-project-field="end" type="date"></div>
+            <div class="field"><label for="projectUpdateDate">Fecha de actualización</label><input id="projectUpdateDate" data-project-field="updateDate" type="date"></div>
+            <div class="field full"><label for="projectNotes">Observaciones generales</label><textarea id="projectNotes" data-project-field="notes" maxlength="900" placeholder="Antecedentes que deban acompañar la carta Gantt"></textarea></div>
+          </div>
+
+          <div class="section-card">
+            <h3>Logotipos</h3>
+            <p class="help">Las imágenes se procesan localmente. Se recomienda utilizar PNG o JPG con fondo transparente o blanco.</p>
+            <div class="logo-upload-grid">
+              <div class="logo-upload"><div id="leftLogoEditor"></div><label class="button secondary compact" for="leftLogoInput">Cargar logo izquierdo</label><input class="sr-only" id="leftLogoInput" type="file" accept="image/png,image/jpeg,image/webp"><button class="button ghost compact hidden" id="removeLeftLogo" type="button">Quitar</button></div>
+              <div class="logo-upload"><div id="rightLogoEditor"></div><label class="button secondary compact" for="rightLogoInput">Cargar logo derecho</label><input class="sr-only" id="rightLogoInput" type="file" accept="image/png,image/jpeg,image/webp"><button class="button ghost compact hidden" id="removeRightLogo" type="button">Quitar</button></div>
+            </div>
+          </div>
+
+          <div class="summary-strip" aria-label="Resumen del proyecto">
+            <div class="mini-stat"><span>Fases</span><strong id="phaseCountStat">0</strong></div>
+            <div class="mini-stat"><span>Actividades</span><strong id="taskCountStat">0</strong></div>
+            <div class="mini-stat"><span>Avance</span><strong id="progressStat">0%</strong></div>
+          </div>
+          <button class="button" type="button" data-go-section="planSection">Continuar al plan de trabajo →</button>
+        </section>
+
+        <section class="panel-section" id="planSection">
+          <p class="eyebrow">02 / Programación</p>
+          <h2 class="panel-title">Plan de trabajo</h2>
+          <p class="panel-intro">Organice las actividades por fases, asigne responsables, fechas y porcentaje de avance.</p>
+
+          <div class="section-card">
+            <div class="section-card-head"><h3>Fases</h3><button class="button secondary compact" id="addPhaseBtn" type="button">+ Agregar fase</button></div>
+            <div class="phase-list" id="phaseList"></div>
+          </div>
+
+          <div class="section-card">
+            <div class="section-card-head"><h3>Actividades</h3><button class="button compact" id="addTaskBtn" type="button">+ Agregar actividad</button></div>
+            <div id="taskEditor"></div>
+          </div>
+
+          <div class="section-card">
+            <div class="section-card-head"><h3>Campos adicionales</h3><button class="button secondary compact" id="addCustomFieldBtn" type="button">+ Agregar campo</button></div>
+            <p class="help">Añada información propia del proyecto y decida si debe aparecer en la carta final.</p>
+            <div id="customFieldsList"></div>
+          </div>
+        </section>
+
+        <section class="panel-section" id="designSection">
+          <p class="eyebrow">03 / Apariencia</p>
+          <h2 class="panel-title">Personalizar diseño</h2>
+          <p class="panel-intro">La configuración inicial reproduce la composición ejecutiva de la referencia. Puede adaptarla sin alterar los datos.</p>
+
+          <div class="section-card">
+            <h3>Identidad visual</h3>
+            <div class="design-grid">
+              <div class="field full"><label for="chartLabel">Título de la carta</label><input id="chartLabel" data-design-field="chartLabel" type="text" maxlength="90"></div>
+              <div class="field color-field"><input id="headerColor" data-design-field="headerColor" type="color"><label for="headerColor">Encabezado</label></div>
+              <div class="field color-field"><input id="backgroundColor" data-design-field="backgroundColor" type="color"><label for="backgroundColor">Fondo</label></div>
+              <div class="field color-field"><input id="gridColor" data-design-field="gridColor" type="color"><label for="gridColor">Cuadrícula</label></div>
+              <div class="field color-field"><input id="barColor" data-design-field="barColor" type="color"><label for="barColor">Acento</label></div>
+              <div class="field color-field"><input id="progressColor" data-design-field="progressColor" type="color"><label for="progressColor">Avance</label></div>
+              <div class="field color-field"><input id="titleColor" data-design-field="titleColor" type="color"><label for="titleColor">Texto del título</label></div>
+              <div class="field color-field"><input id="headerTextColor" data-design-field="headerTextColor" type="color"><label for="headerTextColor">Texto de cabecera</label></div>
+              <div class="field color-field"><input id="contentTextColor" data-design-field="contentTextColor" type="color"><label for="contentTextColor">Texto del contenido</label></div>
+              <div class="field color-field"><input id="progressTextColor" data-design-field="progressTextColor" type="color"><label for="progressTextColor">Texto en barras</label></div>
+            </div>
+            <p class="help">Si utiliza fondos muy claros u oscuros, puede ajustar cada texto manualmente o aplicar una combinación legible automáticamente.</p>
+            <button class="button secondary compact" id="autoContrastBtn" type="button">Aplicar contraste recomendado</button>
+          </div>
+
+          <div class="section-card">
+            <h3>Tipografía y densidad</h3>
+            <div class="design-grid">
+              <div class="field"><label for="titleFont">Fuente de títulos</label><select id="titleFont" data-design-field="titleFont"></select></div>
+              <div class="field"><label for="bodyFont">Fuente del contenido</label><select id="bodyFont" data-design-field="bodyFont"></select></div>
+              <div class="field"><label for="fontSize">Tamaño del texto</label><select id="fontSize" data-design-field="fontSize"><option value="10">Compacto</option><option value="12">Normal</option><option value="14">Grande</option></select></div>
+              <div class="field"><label for="rowHeight">Altura de filas</label><select id="rowHeight" data-design-field="rowHeight"><option value="38">Compacta</option><option value="48">Normal</option><option value="60">Amplia</option></select></div>
+              <div class="field"><label for="barHeight">Grosor de barras</label><select id="barHeight" data-design-field="barHeight"><option value="14">Delgado</option><option value="22">Normal</option><option value="30">Grueso</option></select></div>
+              <div class="field"><label for="barRadius">Estilo de barras</label><select id="barRadius" data-design-field="barRadius"><option value="0">Rectas</option><option value="2">Sutil</option><option value="12">Redondeadas</option></select></div>
+            </div>
+            <div class="field full" style="margin-top:12px"><label for="fontUpload">Fuente personalizada opcional (.woff2)</label><input id="fontUpload" type="file" accept="font/woff2,.woff2"><small id="fontStatus">No se ha cargado una fuente personalizada.</small></div>
+            <button class="button ghost compact hidden" id="removeFontBtn" type="button">Quitar fuente personalizada</button>
+          </div>
+
+          <div class="section-card">
+            <h3>Escala y salida</h3>
+            <div class="design-grid">
+              <div class="field"><label for="scaleDesign">Escala temporal</label><select id="scaleDesign" data-design-field="scale"><option value="day">Días</option><option value="week">Semanas</option><option value="month">Meses</option><option value="quarter">Trimestres</option></select></div>
+              <div class="field"><label for="dateFormat">Formato de fechas</label><select id="dateFormat" data-design-field="dateFormat"><option value="short">DD-MM-AAAA</option><option value="medium">D MMM AAAA</option><option value="long">D de MMMM de AAAA</option></select></div>
+              <div class="field"><label for="pageSize">Tamaño de página</label><select id="pageSize" data-design-field="pageSize"><option value="A4">A4</option><option value="A3">A3</option></select></div>
+              <div class="field"><label for="orientation">Orientación</label><select id="orientation" data-design-field="orientation"><option value="landscape">Horizontal</option><option value="portrait">Vertical</option></select></div>
+            </div>
+          </div>
+
+          <div class="section-card">
+            <h3>Elementos visibles</h3>
+            <div class="toggle-grid">
+              <label class="toggle-card"><input data-design-field="showLogos" type="checkbox"> Mostrar logotipos</label>
+              <label class="toggle-card"><input data-design-field="showResponsibles" type="checkbox"> Mostrar responsables</label>
+              <label class="toggle-card"><input data-design-field="showProgress" type="checkbox"> Mostrar porcentajes</label>
+              <label class="toggle-card"><input data-design-field="showStatus" type="checkbox"> Mostrar estados</label>
+              <label class="toggle-card"><input data-design-field="showDates" type="checkbox"> Mostrar fechas</label>
+              <label class="toggle-card"><input data-design-field="showToday" type="checkbox"> Línea del día actual</label>
+            </div>
+          </div>
+          <div class="action-row"><button class="button secondary" id="resetDesignBtn" type="button">Restablecer diseño predeterminado</button></div>
+        </section>
+
+        <section class="panel-section" id="dataSection">
+          <p class="eyebrow">04 / Respaldo</p>
+          <h2 class="panel-title">Datos y privacidad</h2>
+          <p class="panel-intro">Administre respaldos transportables para continuar el trabajo en otro equipo o navegador.</p>
+
+          <div class="notice success"><strong>Procesamiento local.</strong> Los proyectos, logotipos y configuraciones permanecen en este navegador. La herramienta no envía información a servicios externos.</div>
+
+          <div class="section-card">
+            <h3>Respaldar o trasladar el proyecto</h3>
+            <p class="help">El archivo JSON contiene el proyecto activo, sus actividades y su personalización.</p>
+            <div class="action-row"><button class="button" id="exportProjectBtn" type="button">Exportar proyecto (.json)</button><label class="button secondary" for="importProjectInput">Importar proyecto</label><input class="sr-only" id="importProjectInput" type="file" accept="application/json,.json"></div>
+          </div>
+
+          <div class="section-card">
+            <h3>Proyecto activo</h3>
+            <div class="action-row"><button class="button secondary" id="duplicateProjectDataBtn" type="button">Duplicar proyecto</button><button class="button danger" id="deleteProjectBtn" type="button">Eliminar proyecto</button></div>
+          </div>
+
+          <div class="section-card danger-zone">
+            <h3>Restablecer la herramienta</h3>
+            <p class="help">Esta acción elimina todos los proyectos guardados en este navegador y crea un proyecto vacío.</p>
+            <button class="button danger" id="clearAllBtn" type="button">Eliminar todos los datos locales</button>
+          </div>
+
+          <div class="notice warning" style="margin-top:16px"><strong>Importante:</strong> al compartir este HTML, la otra persona recibirá la herramienta vacía. Para compartir también un proyecto, envíe su respaldo JSON.</div>
+        </section>
+      </div>
+    </aside>
+
+    <section class="preview-pane" aria-label="Vista previa de la carta Gantt">
+      <div class="preview-toolbar no-print">
+        <div class="preview-toolbar-left"><h2>Vista previa en tiempo real</h2><p id="saveStatus">Los cambios se guardan en este navegador.</p></div>
+        <div class="preview-actions">
+          <div class="scale-control"><label for="scaleToolbar">Escala</label><select id="scaleToolbar"><option value="day">Días</option><option value="week">Semanas</option><option value="month">Meses</option><option value="quarter">Trimestres</option></select></div>
+          <button class="button secondary" id="finalViewBtn" type="button">Vista final</button>
+          <button class="button" id="printBtn" type="button">Exportar a PDF</button>
+          <button class="button secondary hidden" id="backToEditBtn" type="button">← Volver a editar</button>
+        </div>
+      </div>
+      <div class="validation-banner" id="validationBanner" role="status"></div>
+      <article class="gantt-card" id="ganttCard" aria-label="Carta Gantt generada"></article>
+    </section>
+  </main>
+
+  <div class="toast-region no-print" id="toastRegion" aria-live="polite" aria-atomic="true"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const STORAGE_KEY = 'ucm_gantt_generator_v1';
+      const APP_VERSION = 1;
+      const palette = ['#22b8cf', '#3b82c4', '#5865c7', '#72569a', '#0070c0', '#009fdb'];
+      const fonts = {
+        'Arial': 'Arial, Helvetica, sans-serif',
+        'Aptos': 'Aptos, Calibri, Arial, sans-serif',
+        'Calibri': 'Calibri, Arial, sans-serif',
+        'Georgia': 'Georgia, Times New Roman, serif',
+        'Times New Roman': 'Times New Roman, Times, serif',
+        'Trebuchet MS': 'Trebuchet MS, Arial, sans-serif',
+        'Verdana': 'Verdana, Arial, sans-serif',
+        'Fuente personalizada': 'GanttCustomFont, Arial, sans-serif'
+      };
+
+      const isHexColor = value => /^#[0-9a-f]{6}$/i.test(String(value || ''));
+      const readableTextColor = background => {
+        if (!isHexColor(background)) return '#003057';
+        const rgb = [1,3,5].map(index => parseInt(background.slice(index,index+2),16) / 255).map(value => value <= .03928 ? value / 12.92 : Math.pow((value + .055) / 1.055, 2.4));
+        const luminance = .2126 * rgb[0] + .7152 * rgb[1] + .0722 * rgb[2];
+        return luminance > .46 ? '#003057' : '#ffffff';
+      };
+
+      const defaultDesign = () => ({
+        chartLabel: 'ESTADO DEL PROYECTO',
+        headerColor: '#0b4f7f',
+        backgroundColor: '#ffffff',
+        gridColor: '#d8dee4',
+        barColor: '#36c4df',
+        progressColor: '#5b67c8',
+        titleColor: '#ffffff',
+        headerTextColor: '#ffffff',
+        contentTextColor: '#16354b',
+        progressTextColor: '#ffffff',
+        titleFont: 'Arial',
+        bodyFont: 'Arial',
+        fontSize: '12',
+        rowHeight: '48',
+        barHeight: '22',
+        barRadius: '2',
+        scale: 'week',
+        dateFormat: 'medium',
+        pageSize: 'A4',
+        orientation: 'landscape',
+        showLogos: true,
+        showResponsibles: true,
+        showProgress: true,
+        showStatus: true,
+        showDates: true,
+        showToday: true,
+        customFontData: '',
+        customFontName: ''
+      });
+
+      const uid = (prefix = 'id') => `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+      const safeId = (value, prefix) => /^[a-z0-9_-]{1,80}$/i.test(String(value || '')) ? String(value) : uid(prefix);
+      const safeDataImage = (value) => /^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(String(value || '')) && String(value).length < 7_000_000 ? String(value) : '';
+      const todayISO = () => {
+        const d = new Date();
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      };
+      const blankProject = () => ({
+        id: uid('project'),
+        title: '', institution: '', subtitle: '', manager: '', status: 'Planificación',
+        start: '', end: '', updateDate: todayISO(), notes: '', leftLogo: '', rightLogo: '',
+        phases: [], tasks: [], customFields: [], design: defaultDesign(), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
+      });
+
+      let state = { version: APP_VERSION, projects: [], activeProjectId: '', storageAvailable: true };
+      let renderQueued = false;
+
+      const $ = (selector, root = document) => root.querySelector(selector);
+      const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+      const escapeHTML = (value) => String(value ?? '').replace(/[&<>'"]/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[char]));
+      const clamp = (n, min, max) => Math.min(max, Math.max(min, Number(n) || 0));
+      const parseDate = (value) => {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return null;
+        const [y,m,d] = value.split('-').map(Number);
+        const date = new Date(Date.UTC(y, m - 1, d));
+        return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d ? date : null;
+      };
+      const dateToISO = (date) => `${date.getUTCFullYear()}-${String(date.getUTCMonth()+1).padStart(2,'0')}-${String(date.getUTCDate()).padStart(2,'0')}`;
+      const addDays = (date, amount) => { const out = new Date(date); out.setUTCDate(out.getUTCDate() + amount); return out; };
+      const diffDays = (start, end) => Math.round((Date.UTC(end.getUTCFullYear(),end.getUTCMonth(),end.getUTCDate()) - Date.UTC(start.getUTCFullYear(),start.getUTCMonth(),start.getUTCDate())) / 86400000);
+      const activeProject = () => state.projects.find(p => p.id === state.activeProjectId) || state.projects[0];
+      const taskDates = (task, project) => {
+        const roleFields = project.customFields || [];
+        const startRole = roleFields.find(f => f.role === 'start');
+        const endRole = roleFields.find(f => f.role === 'end');
+        const progressRole = roleFields.find(f => f.role === 'progress');
+        return {
+          startValue: startRole && task.customValues?.[startRole.id] ? task.customValues[startRole.id] : task.start,
+          endValue: endRole && task.customValues?.[endRole.id] ? task.customValues[endRole.id] : task.end,
+          progress: clamp(progressRole && task.customValues?.[progressRole.id] !== '' && task.customValues?.[progressRole.id] != null ? task.customValues[progressRole.id] : task.progress, 0, 100)
+        };
+      };
+
+      function normalizeProject(raw) {
+        const base = blankProject();
+        const project = { ...base, id: safeId(raw.id, 'project') };
+        ['title','institution','subtitle','manager','status','start','end','updateDate','notes','createdAt','updatedAt'].forEach(key => { project[key] = String(raw[key] ?? base[key] ?? '').slice(0, key === 'notes' ? 900 : 200); });
+        project.leftLogo = safeDataImage(raw.leftLogo);
+        project.rightLogo = safeDataImage(raw.rightLogo);
+
+        const rawDesign = raw.design && typeof raw.design === 'object' ? raw.design : {};
+        const design = defaultDesign();
+        design.chartLabel = String(rawDesign.chartLabel ?? design.chartLabel).slice(0,90);
+        ['headerColor','backgroundColor','gridColor','barColor','progressColor'].forEach(key => { if (isHexColor(rawDesign[key])) design[key] = String(rawDesign[key]); });
+        design.titleColor = isHexColor(rawDesign.titleColor) ? String(rawDesign.titleColor) : readableTextColor(design.headerColor);
+        design.headerTextColor = isHexColor(rawDesign.headerTextColor) ? String(rawDesign.headerTextColor) : readableTextColor(design.headerColor);
+        design.contentTextColor = isHexColor(rawDesign.contentTextColor) ? String(rawDesign.contentTextColor) : readableTextColor(design.backgroundColor);
+        design.progressTextColor = isHexColor(rawDesign.progressTextColor) ? String(rawDesign.progressTextColor) : readableTextColor(design.progressColor);
+        design.titleFont = Object.prototype.hasOwnProperty.call(fonts, rawDesign.titleFont) ? rawDesign.titleFont : design.titleFont;
+        design.bodyFont = Object.prototype.hasOwnProperty.call(fonts, rawDesign.bodyFont) ? rawDesign.bodyFont : design.bodyFont;
+        if (['10','12','14'].includes(String(rawDesign.fontSize))) design.fontSize = String(rawDesign.fontSize);
+        if (['38','48','60'].includes(String(rawDesign.rowHeight))) design.rowHeight = String(rawDesign.rowHeight);
+        if (['14','22','30'].includes(String(rawDesign.barHeight))) design.barHeight = String(rawDesign.barHeight);
+        if (['0','2','12'].includes(String(rawDesign.barRadius))) design.barRadius = String(rawDesign.barRadius);
+        if (['day','week','month','quarter'].includes(rawDesign.scale)) design.scale = rawDesign.scale;
+        if (['short','medium','long'].includes(rawDesign.dateFormat)) design.dateFormat = rawDesign.dateFormat;
+        if (['A4','A3'].includes(rawDesign.pageSize)) design.pageSize = rawDesign.pageSize;
+        if (['landscape','portrait'].includes(rawDesign.orientation)) design.orientation = rawDesign.orientation;
+        ['showLogos','showResponsibles','showProgress','showStatus','showDates','showToday'].forEach(key => { if (typeof rawDesign[key] === 'boolean') design[key] = rawDesign[key]; });
+        const fontData = String(rawDesign.customFontData || '');
+        if (/^data:(font\/woff2|application\/octet-stream);base64,[a-z0-9+/=]+$/i.test(fontData) && fontData.length < 2_200_000) {
+          design.customFontData = fontData;
+          design.customFontName = String(rawDesign.customFontName || 'Fuente personalizada.woff2').slice(0,120);
+        } else {
+          design.customFontData = '';
+          design.customFontName = '';
+          if (design.titleFont === 'Fuente personalizada') design.titleFont = 'Arial';
+          if (design.bodyFont === 'Fuente personalizada') design.bodyFont = 'Arial';
+        }
+        project.design = design;
+
+        const phaseIdMap = new Map();
+        project.phases = Array.isArray(raw.phases) ? raw.phases.map((p,i) => {
+          const id = safeId(p.id, 'phase');
+          phaseIdMap.set(String(p.id || ''), id);
+          return { id, name: String(p.name || '').slice(0,90), color: /^#[0-9a-f]{6}$/i.test(p.color || '') ? p.color : palette[i % palette.length] };
+        }) : [];
+        const fieldIdMap = new Map();
+        project.customFields = Array.isArray(raw.customFields) ? raw.customFields.map(f => {
+          const id = safeId(f.id, 'field');
+          fieldIdMap.set(String(f.id || ''), id);
+          return {
+          id, name: String(f.name || '').slice(0,70), type: ['text','number','date','percentage','select'].includes(f.type) ? f.type : 'text',
+          role: ['none','start','end','progress'].includes(f.role) ? f.role : 'none', showEditor: f.showEditor !== false, showGantt: Boolean(f.showGantt), options: String(f.options || '')
+        };}) : [];
+        project.tasks = Array.isArray(raw.tasks) ? raw.tasks.map(t => {
+          const customValues = {};
+          if (t.customValues && typeof t.customValues === 'object') Object.entries(t.customValues).forEach(([key,value]) => {
+            const mapped = fieldIdMap.get(key);
+            if (mapped && ['string','number','boolean'].includes(typeof value)) customValues[mapped] = String(value).slice(0,500);
+          });
+          return {
+          id: safeId(t.id, 'task'), phaseId: phaseIdMap.get(String(t.phaseId || '')) || project.phases[0]?.id || '', name: String(t.name || '').slice(0,140), responsible: String(t.responsible || '').slice(0,100), initials: String(t.initials || '').slice(0,4),
+          start: String(t.start || '').slice(0,10), end: String(t.end || '').slice(0,10), progress: clamp(t.progress,0,100), status: String(t.status || 'Pendiente').slice(0,40), notes: String(t.notes || '').slice(0,500), customValues
+        };}) : [];
+        return project;
+      }
+
+      function loadState() {
+        try {
+          const stored = localStorage.getItem(STORAGE_KEY);
+          if (stored) {
+            const parsed = JSON.parse(stored);
+            if (parsed && Array.isArray(parsed.projects)) {
+              state.projects = parsed.projects.map(normalizeProject);
+              state.activeProjectId = parsed.activeProjectId;
+            }
+          }
+        } catch (error) {
+          state.storageAvailable = false;
+          queueMicrotask(() => toast('No fue posible recuperar los proyectos guardados. La herramienta continuará funcionando en esta sesión; exporte un respaldo antes de cerrar.', 'error', 9000));
+        }
+        if (!state.projects.length) state.projects = [blankProject()];
+        if (!state.projects.some(p => p.id === state.activeProjectId)) state.activeProjectId = state.projects[0].id;
+      }
+
+      function saveState(showConfirmation = false) {
+        const project = activeProject();
+        if (project) project.updatedAt = new Date().toISOString();
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: APP_VERSION, projects: state.projects, activeProjectId: state.activeProjectId }));
+          state.storageAvailable = true;
+          $('#saveStatus').textContent = 'Cambios guardados localmente.';
+          if (showConfirmation) toast('El proyecto fue guardado en este navegador.', 'success');
+        } catch (error) {
+          state.storageAvailable = false;
+          $('#saveStatus').textContent = 'Guardado local no disponible. Exporte un respaldo antes de cerrar.';
+          toast('El navegador no pudo guardar los cambios localmente, posiblemente por falta de espacio. Exporte el proyecto como JSON antes de cerrar esta página.', 'error', 9000);
+        }
+      }
+
+      function toast(message, type = 'info', duration = 4600) {
+        const item = document.createElement('div');
+        item.className = `toast ${type}`;
+        item.textContent = message;
+        $('#toastRegion').appendChild(item);
+        setTimeout(() => item.remove(), duration);
+      }
+
+      function queueRender() {
+        if (renderQueued) return;
+        renderQueued = true;
+        requestAnimationFrame(() => { renderQueued = false; renderPreview(); renderStats(); });
+      }
+
+      function setupFontSelects() {
+        const options = Object.keys(fonts).filter(name => name !== 'Fuente personalizada').map(name => `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`).join('');
+        $('#titleFont').innerHTML = options;
+        $('#bodyFont').innerHTML = options;
+      }
+
+      function syncFontOptions(project) {
+        ['titleFont','bodyFont'].forEach(id => {
+          const select = $(`#${id}`);
+          const hasCustom = [...select.options].some(o => o.value === 'Fuente personalizada');
+          if (project.design.customFontData && !hasCustom) select.insertAdjacentHTML('beforeend','<option value="Fuente personalizada">Fuente personalizada</option>');
+          if (!project.design.customFontData && hasCustom) select.querySelector('option[value="Fuente personalizada"]').remove();
+        });
+        if (project.design.customFontData) {
+          $('#customFontStyle').textContent = `@font-face{font-family:GanttCustomFont;src:url("${project.design.customFontData}") format("woff2");font-display:swap;}`;
+          $('#fontStatus').textContent = `Fuente cargada: ${project.design.customFontName || 'archivo WOFF2'}.`;
+          $('#removeFontBtn').classList.remove('hidden');
+        } else {
+          $('#customFontStyle').textContent = '';
+          $('#fontStatus').textContent = 'No se ha cargado una fuente personalizada.';
+          $('#removeFontBtn').classList.add('hidden');
+        }
+      }
+
+      function syncAllControls() {
+        const project = activeProject();
+        if (!project) return;
+        $('#projectSelector').innerHTML = state.projects.map((p,i) => `<option value="${p.id}">${escapeHTML(p.title.trim() || `Proyecto ${i+1} sin nombre`)}</option>`).join('');
+        $('#projectSelector').value = project.id;
+        $$('[data-project-field]').forEach(el => { el.value = project[el.dataset.projectField] ?? ''; });
+        syncFontOptions(project);
+        $$('[data-design-field]').forEach(el => {
+          const value = project.design[el.dataset.designField];
+          if (el.type === 'checkbox') el.checked = Boolean(value); else el.value = value ?? '';
+        });
+        $('#scaleToolbar').value = project.design.scale;
+        renderLogoEditors();
+        renderPhases();
+        renderTaskEditor();
+        renderCustomFields();
+        renderStats();
+        renderPreview();
+      }
+
+      function renderLogoEditors() {
+        const project = activeProject();
+        [['leftLogo','leftLogoEditor','removeLeftLogo'],['rightLogo','rightLogoEditor','removeRightLogo']].forEach(([prop,containerId,removeId]) => {
+          const container = $(`#${containerId}`);
+          if (project[prop]) container.innerHTML = `<img src="${project[prop]}" alt="Vista previa del logotipo">`;
+          else container.innerHTML = '<div class="logo-placeholder">Sin logotipo</div>';
+          $(`#${removeId}`).classList.toggle('hidden', !project[prop]);
+        });
+      }
+
+      function renderPhases() {
+        const project = activeProject();
+        const list = $('#phaseList');
+        if (!project.phases.length) {
+          list.innerHTML = '<div class="empty-editor">Aún no hay fases. Agregue la primera para comenzar a organizar las actividades.</div>';
+          $('#addTaskBtn').disabled = true;
+          return;
+        }
+        $('#addTaskBtn').disabled = false;
+        list.innerHTML = project.phases.map((phase,index) => {
+          const count = project.tasks.filter(t => t.phaseId === phase.id).length;
+          return `<div class="phase-item" data-phase-id="${phase.id}">
+            <input type="color" value="${phase.color}" data-phase-field="color" aria-label="Color de la fase ${index+1}">
+            <span class="phase-count">${String(index+1).padStart(2,'0')}</span>
+            <input type="text" value="${escapeHTML(phase.name)}" data-phase-field="name" maxlength="90" aria-label="Nombre de la fase ${index+1}" placeholder="Nombre de la fase">
+            <span class="phase-count">${count} act.</span>
+            <div class="row-actions"><button class="icon-button" data-phase-action="up" type="button" aria-label="Subir fase" ${index===0?'disabled':''}>↑</button><button class="icon-button" data-phase-action="down" type="button" aria-label="Bajar fase" ${index===project.phases.length-1?'disabled':''}>↓</button><button class="icon-button" data-phase-action="delete" type="button" aria-label="Eliminar fase">×</button></div>
+          </div>`;
+        }).join('');
+      }
+
+      function customInput(field, task) {
+        const value = task.customValues?.[field.id] ?? '';
+        const common = `data-task-id="${task.id}" data-custom-value="${field.id}" aria-label="${escapeHTML(field.name || 'Campo adicional')}"`;
+        if (field.type === 'select') {
+          const options = field.options.split(',').map(v => v.trim()).filter(Boolean);
+          return `<select ${common}><option value=""></option>${options.map(v => `<option value="${escapeHTML(v)}" ${String(value)===v?'selected':''}>${escapeHTML(v)}</option>`).join('')}</select>`;
+        }
+        const type = field.type === 'date' ? 'date' : ['number','percentage'].includes(field.type) ? 'number' : 'text';
+        const limits = field.type === 'percentage' ? 'min="0" max="100"' : '';
+        return `<input type="${type}" value="${escapeHTML(value)}" ${limits} ${common}>`;
+      }
+
+      function renderTaskEditor() {
+        const project = activeProject();
+        const container = $('#taskEditor');
+        if (!project.tasks.length) {
+          container.innerHTML = `<div class="empty-editor">${project.phases.length ? 'No hay actividades. Use “Agregar actividad” para crear la primera.' : 'Primero debe agregar al menos una fase.'}</div>`;
+          return;
+        }
+        const editorFields = project.customFields.filter(f => f.showEditor);
+        container.innerHTML = `<div class="task-table-wrap"><table class="task-table"><thead><tr>
+          <th>Orden</th><th>Actividad</th><th>Fase</th><th>Responsable</th><th>Iniciales</th><th>Inicio</th><th>Término</th><th>Avance</th><th>Estado</th>
+          <th>Observaciones</th>${editorFields.map(f => `<th>${escapeHTML(f.name || 'Campo adicional')}</th>`).join('')}<th>Acciones</th>
+        </tr></thead><tbody>${project.tasks.map((task,index) => {
+          const dates = taskDates(task, project);
+          const invalid = parseDate(dates.startValue) && parseDate(dates.endValue) && parseDate(dates.endValue) < parseDate(dates.startValue);
+          return `<tr data-task-id="${task.id}">
+            <td><div class="row-actions"><button class="icon-button" data-task-action="up" type="button" aria-label="Subir actividad" ${index===0?'disabled':''}>↑</button><button class="icon-button" data-task-action="down" type="button" aria-label="Bajar actividad" ${index===project.tasks.length-1?'disabled':''}>↓</button></div></td>
+            <td><input class="task-name-input" data-task-field="name" type="text" maxlength="140" value="${escapeHTML(task.name)}" placeholder="Nombre de la actividad" aria-label="Nombre de la actividad ${index+1}"></td>
+            <td><select data-task-field="phaseId" aria-label="Fase de la actividad ${index+1}">${project.phases.map(p => `<option value="${p.id}" ${p.id===task.phaseId?'selected':''}>${escapeHTML(p.name || 'Fase sin nombre')}</option>`).join('')}</select></td>
+            <td><input class="responsible-input" data-task-field="responsible" type="text" maxlength="100" value="${escapeHTML(task.responsible)}" placeholder="Nombre" aria-label="Responsable de la actividad ${index+1}"></td>
+            <td><input class="initials-input" data-task-field="initials" type="text" maxlength="4" value="${escapeHTML(task.initials)}" placeholder="AB" aria-label="Iniciales del responsable ${index+1}"></td>
+            <td><input class="${invalid?'invalid-cell':''}" data-task-field="start" type="date" value="${escapeHTML(task.start)}" aria-label="Inicio de la actividad ${index+1}"></td>
+            <td><input class="${invalid?'invalid-cell':''}" data-task-field="end" type="date" value="${escapeHTML(task.end)}" aria-label="Término de la actividad ${index+1}"></td>
+            <td><input data-task-field="progress" type="number" min="0" max="100" value="${clamp(task.progress,0,100)}" aria-label="Porcentaje de avance de la actividad ${index+1}"></td>
+            <td><select data-task-field="status" aria-label="Estado de la actividad ${index+1}">${['Pendiente','En curso','En pausa','Completada'].map(v => `<option ${v===task.status?'selected':''}>${v}</option>`).join('')}</select></td>
+            <td><input class="notes-input" data-task-field="notes" type="text" maxlength="500" value="${escapeHTML(task.notes)}" placeholder="Observaciones de la actividad" aria-label="Observaciones de la actividad ${index+1}"></td>
+            ${editorFields.map(f => `<td>${customInput(f,task)}</td>`).join('')}
+            <td><div class="row-actions"><button class="icon-button" data-task-action="duplicate" type="button" aria-label="Duplicar actividad">⧉</button><button class="icon-button" data-task-action="delete" type="button" aria-label="Eliminar actividad">×</button></div></td>
+          </tr>`;
+        }).join('')}</tbody></table></div>`;
+      }
+
+      function renderCustomFields() {
+        const project = activeProject();
+        const container = $('#customFieldsList');
+        if (!project.customFields.length) {
+          container.innerHTML = '<div class="empty-editor">No se han definido campos adicionales.</div>';
+          return;
+        }
+        container.innerHTML = project.customFields.map((field,index) => `<div class="custom-field-item" data-custom-field-id="${field.id}">
+          <div class="field"><label>Nombre</label><input data-custom-field-prop="name" type="text" maxlength="70" value="${escapeHTML(field.name)}" placeholder="Nombre del campo"></div>
+          <div class="field"><label>Tipo</label><select data-custom-field-prop="type">${[['text','Texto'],['number','Número'],['date','Fecha'],['percentage','Porcentaje'],['select','Selección']].map(([v,l])=>`<option value="${v}" ${field.type===v?'selected':''}>${l}</option>`).join('')}</select></div>
+          <div class="field"><label>Función</label><select data-custom-field-prop="role">${[['none','Informativo'],['start','Fecha inicial'],['end','Fecha final'],['progress','Avance']].map(([v,l])=>`<option value="${v}" ${field.role===v?'selected':''}>${l}</option>`).join('')}</select></div>
+          <div class="row-actions"><button class="icon-button" data-custom-field-action="up" type="button" aria-label="Subir campo" ${index===0?'disabled':''}>↑</button><button class="icon-button" data-custom-field-action="down" type="button" aria-label="Bajar campo" ${index===project.customFields.length-1?'disabled':''}>↓</button><button class="icon-button" data-custom-field-action="delete" type="button" aria-label="Eliminar campo">×</button></div>
+          ${field.type==='select'?`<div class="field" style="grid-column:1/-1"><label>Opciones separadas por coma</label><input data-custom-field-prop="options" type="text" value="${escapeHTML(field.options)}" placeholder="Opción 1, Opción 2, Opción 3"></div>`:''}
+          <div class="custom-checks"><label class="check-label"><input data-custom-field-prop="showEditor" type="checkbox" ${field.showEditor?'checked':''}> Mostrar en edición</label><label class="check-label"><input data-custom-field-prop="showGantt" type="checkbox" ${field.showGantt?'checked':''}> Mostrar en carta Gantt</label></div>
+        </div>`).join('');
+      }
+
+      function calculateOverallProgress(project) {
+        let weighted = 0, duration = 0;
+        project.tasks.forEach(task => {
+          const values = taskDates(task, project);
+          const start = parseDate(values.startValue), end = parseDate(values.endValue);
+          const days = start && end && end >= start ? diffDays(start,end)+1 : 1;
+          weighted += values.progress * days;
+          duration += days;
+        });
+        return duration ? Math.round(weighted / duration) : 0;
+      }
+
+      function renderStats() {
+        const project = activeProject();
+        $('#phaseCountStat').textContent = project.phases.length;
+        $('#taskCountStat').textContent = project.tasks.length;
+        $('#progressStat').textContent = `${calculateOverallProgress(project)}%`;
+      }
+
+      function getInitials(task) {
+        if (task.initials.trim()) return task.initials.trim().slice(0,4).toUpperCase();
+        return task.responsible.trim().split(/\s+/).filter(Boolean).slice(0,2).map(word => word[0]).join('').toUpperCase() || '—';
+      }
+
+      function formatDate(date, style = 'medium') {
+        if (!date) return 'No informada';
+        if (style === 'short') return `${String(date.getUTCDate()).padStart(2,'0')}-${String(date.getUTCMonth()+1).padStart(2,'0')}-${date.getUTCFullYear()}`;
+        if (style === 'long') return new Intl.DateTimeFormat('es-CL',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(date);
+        return new Intl.DateTimeFormat('es-CL',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(date).replace(/\./g,'');
+      }
+
+      function timelineFor(project) {
+        const valid = [], invalid = [];
+        project.tasks.forEach(task => {
+          const values = taskDates(task, project);
+          const start = parseDate(values.startValue), end = parseDate(values.endValue);
+          if (start && end && end >= start) valid.push({ task, start, end, progress: values.progress });
+          else invalid.push(task);
+        });
+        const candidatesStart = valid.map(v => v.start);
+        const candidatesEnd = valid.map(v => v.end);
+        const projectStart = parseDate(project.start), projectEnd = parseDate(project.end);
+        if (projectStart) candidatesStart.push(projectStart);
+        if (projectEnd) candidatesEnd.push(projectEnd);
+        if (!candidatesStart.length || !candidatesEnd.length) return { valid, invalid, start: null, end: null, totalDays: 0, segments: [] };
+        let start = new Date(Math.min(...candidatesStart.map(d => d.getTime())));
+        let end = new Date(Math.max(...candidatesEnd.map(d => d.getTime())));
+        if (end < start) return { valid, invalid: project.tasks, start: null, end: null, totalDays: 0, segments: [] };
+        const segments = buildSegments(start, end, project.design.scale);
+        return { valid, invalid, start, end, totalDays: diffDays(start,end)+1, segments };
+      }
+
+      function buildSegments(start, end, scale) {
+        const segments = [];
+        let cursor = new Date(start);
+        while (cursor <= end) {
+          let segmentEnd, label, sublabel;
+          if (scale === 'day') {
+            segmentEnd = new Date(cursor);
+            label = new Intl.DateTimeFormat('es-CL',{weekday:'short',timeZone:'UTC'}).format(cursor).replace('.','');
+            sublabel = new Intl.DateTimeFormat('es-CL',{day:'2-digit',month:'2-digit',timeZone:'UTC'}).format(cursor);
+          } else if (scale === 'week') {
+            segmentEnd = addDays(cursor, 6); if (segmentEnd > end) segmentEnd = new Date(end);
+            label = `${cursor.getUTCDate()}–${segmentEnd.getUTCDate()} ${new Intl.DateTimeFormat('es-CL',{month:'short',timeZone:'UTC'}).format(segmentEnd).replace('.','')}`;
+            sublabel = String(cursor.getUTCFullYear());
+          } else if (scale === 'month') {
+            segmentEnd = new Date(Date.UTC(cursor.getUTCFullYear(), cursor.getUTCMonth()+1, 0)); if (segmentEnd > end) segmentEnd = new Date(end);
+            label = new Intl.DateTimeFormat('es-CL',{month:'short',timeZone:'UTC'}).format(cursor).replace('.','');
+            sublabel = String(cursor.getUTCFullYear());
+          } else {
+            const quarter = Math.floor(cursor.getUTCMonth()/3)+1;
+            segmentEnd = new Date(Date.UTC(cursor.getUTCFullYear(), quarter*3, 0)); if (segmentEnd > end) segmentEnd = new Date(end);
+            label = `T${quarter}`; sublabel = String(cursor.getUTCFullYear());
+          }
+          segments.push({ start: new Date(cursor), end: new Date(segmentEnd), days: diffDays(cursor,segmentEnd)+1, label, sublabel });
+          cursor = addDays(segmentEnd,1);
+        }
+        return segments;
+      }
+
+      function timelineWidth(timeline, scale) {
+        const minCell = {day:42,week:82,month:105,quarter:125}[scale] || 82;
+        return Math.max(640, Math.min(5200, timeline.segments.length * minCell));
+      }
+
+      function renderPreview() {
+        const project = activeProject();
+        const design = project.design;
+        const card = $('#ganttCard');
+        const timeline = timelineFor(project);
+        const overall = calculateOverallProgress(project);
+        const titleFont = fonts[design.titleFont] || fonts.Arial;
+        const bodyFont = fonts[design.bodyFont] || fonts.Arial;
+        const timelinePx = timelineWidth(timeline, design.scale);
+        card.style.cssText = `--header-color:${design.headerColor};--background-color:${design.backgroundColor};--grid-color:${design.gridColor};--bar-color:${design.barColor};--progress-color:${design.progressColor};--title-color:${design.titleColor};--header-text-color:${design.headerTextColor};--content-text-color:${design.contentTextColor};--progress-text-color:${design.progressTextColor};--title-font:${titleFont};--body-font:${bodyFont};--base-font-size:${design.fontSize}px;--row-height:${design.rowHeight}px;--bar-height:${design.barHeight}px;--bar-radius:${design.barRadius}px;--resp-col:${design.showResponsibles?'88px':'0px'};--screen-width:${timelinePx}px;`;
+
+        const logo = (side, data) => {
+          if (!design.showLogos) return '<div></div>';
+          if (data) return `<img class="chart-logo ${side==='right'?'right':''}" src="${data}" alt="Logotipo ${side==='right'?'derecho':'izquierdo'}">`;
+          return `<div class="chart-logo-placeholder">Logotipo ${side==='right'?'derecho':'izquierdo'}</div>`;
+        };
+        const dateRange = timeline.start && timeline.end ? `${formatDate(timeline.start,design.dateFormat)} — ${formatDate(timeline.end,design.dateFormat)}` : 'Fechas por definir';
+        const header = `<header class="chart-brand-header">${logo('left',project.leftLogo)}<div class="chart-heading"><p class="institution">${escapeHTML(project.institution || 'Institución o unidad')}</p><h1>${escapeHTML(design.chartLabel || 'CARTA GANTT')}</h1><p class="subtitle">${escapeHTML(project.title || 'Proyecto sin nombre')}${project.subtitle ? ` · ${escapeHTML(project.subtitle)}` : ''}</p></div>${logo('right',project.rightLogo)}</header>
+          <section class="chart-summary">
+            <div class="chart-summary-item"><span>Proyecto</span><strong>${escapeHTML(project.title || 'Proyecto sin nombre')}</strong></div>
+            <div class="chart-summary-item"><span>Periodo</span><strong>${escapeHTML(dateRange)}</strong></div>
+            <div class="chart-summary-item"><span>Gestión</span><strong>${escapeHTML(project.manager || 'No informada')}</strong></div>
+            <div class="chart-summary-item"><span>Avance global</span><div class="overall-progress"><div class="overall-progress-track"><div class="overall-progress-fill" style="width:${overall}%"></div></div><strong class="overall-progress-value">${overall}%</strong></div></div>
+          </section>`;
+
+        if (!timeline.start || !timeline.valid.length) {
+          card.innerHTML = `${header}<div class="chart-empty"><div class="chart-empty-inner"><div class="chart-empty-icon">↗</div><h2>La programación aún no está completa</h2><p>Agregue actividades e indique fechas válidas de inicio y término. La carta Gantt se construirá automáticamente con esa información.</p></div></div>${footerHTML(project, timeline)}`;
+          renderValidation(project,timeline);
+          updatePrintStyle(design);
+          return;
+        }
+
+        const segmentHeader = timeline.segments.map(seg => `<div class="period-cell" style="flex:${seg.days}"><b>${escapeHTML(seg.label)}</b><small>${escapeHTML(seg.sublabel)}</small></div>`).join('');
+        const validById = new Map(timeline.valid.map(v => [v.task.id,v]));
+        let rows = '';
+        project.phases.forEach((phase,phaseIndex) => {
+          const tasks = project.tasks.filter(t => t.phaseId === phase.id && validById.has(t.id));
+          if (!tasks.length) return;
+          rows += `<div class="gantt-line phase-line" style="--phase-color:${phase.color}"><div class="phase-label"><span class="phase-swatch"></span>${escapeHTML(phase.name || `Fase ${phaseIndex+1}`)}</div><div class="phase-timeline"></div><div class="phase-resp"></div></div>`;
+          tasks.forEach((task,index) => {
+            const item = validById.get(task.id);
+            const left = diffDays(timeline.start,item.start) / timeline.totalDays * 100;
+            const width = (diffDays(item.start,item.end)+1) / timeline.totalDays * 100;
+            const today = parseDate(todayISO());
+            const todayPct = today && today >= timeline.start && today <= timeline.end ? ((diffDays(timeline.start,today)+.5)/timeline.totalDays*100) : null;
+            const tags = project.customFields.filter(f => f.showGantt && task.customValues?.[f.id] !== '' && task.customValues?.[f.id] != null).map(f => `<span class="custom-tag">${escapeHTML(f.name || 'Dato')}: ${escapeHTML(task.customValues[f.id])}</span>`).join('');
+            rows += `<div class="gantt-line task-line" style="--phase-color:${phase.color}">
+              <div class="task-label"><div class="task-name">${escapeHTML(task.name || 'Actividad sin nombre')}</div>${design.showDates?`<div class="task-meta">${escapeHTML(formatDate(item.start,'short'))} → ${escapeHTML(formatDate(item.end,'short'))}</div>`:''}${tags?`<div class="custom-tags">${tags}</div>`:''}</div>
+              <div class="task-track" style="--segments:${timeline.segments.length}"><div class="task-bar" style="left:${left}%;width:${Math.max(width,.25)}%" title="${escapeHTML(task.name || 'Actividad')} · ${item.progress}%"><div class="task-bar-progress" style="width:${item.progress}%"></div>${design.showProgress?`<span class="task-progress-label">${item.progress}%</span>`:''}</div>${design.showToday && todayPct!==null?`<span class="today-line" style="left:${todayPct}%" title="Hoy"></span>`:''}</div>
+              <div class="task-responsible">${design.showResponsibles?`<span class="avatar" title="${escapeHTML(task.responsible || 'Responsable no informado')}">${escapeHTML(getInitials(task))}</span>${design.showStatus?`<span class="status-mark">${escapeHTML(task.status)}</span>`:''}`:''}</div>
+            </div>`;
+          });
+        });
+        card.innerHTML = `${header}<div class="gantt-viewport" tabindex="0" aria-label="Cronograma desplazable"><div class="gantt-board"><div class="gantt-line gantt-header"><div class="gantt-corner">Fases y actividades</div><div class="period-track">${segmentHeader}</div><div class="gantt-resp-head">Responsable</div></div>${rows}</div></div>${footerHTML(project,timeline)}`;
+        renderValidation(project,timeline);
+        updatePrintStyle(design);
+      }
+
+      function footerHTML(project, timeline) {
+        const phaseLegend = project.phases.filter(p => project.tasks.some(t => t.phaseId === p.id)).map(p => `<span class="legend-item"><i class="legend-swatch" style="--legend-color:${p.color}"></i>${escapeHTML(p.name || 'Fase')}</span>`).join('');
+        const updated = parseDate(project.updateDate);
+        const today = parseDate(todayISO());
+        const todayVisible = project.design.showToday && timeline.start && timeline.end && today >= timeline.start && today <= timeline.end;
+        return `<footer class="chart-footer"><div><strong>Actualización:</strong> ${escapeHTML(updated ? formatDate(updated,project.design.dateFormat) : 'No informada')}${project.notes ? `<br>${escapeHTML(project.notes)}` : ''}</div><div class="legend">${phaseLegend}${todayVisible ? '<span class="legend-item"><i class="legend-swatch" style="--legend-color:#ef7d00"></i>Día actual</span>' : ''}</div></footer>`;
+      }
+
+      function renderValidation(project,timeline) {
+        const messages = [];
+        if (!project.title.trim()) messages.push('Falta el nombre del proyecto.');
+        if (!project.phases.length) messages.push('Agregue al menos una fase.');
+        if (!project.tasks.length) messages.push('Agregue al menos una actividad.');
+        if (timeline.invalid.length) messages.push(`${timeline.invalid.length} ${timeline.invalid.length===1?'actividad no tiene':'actividades no tienen'} fechas válidas y no ${timeline.invalid.length===1?'aparece':'aparecen'} en el cronograma.`);
+        if (timeline.segments.length > 36) messages.push('El periodo es extenso para la escala seleccionada; utilice meses o trimestres para mejorar la legibilidad.');
+        if (timeline.valid.length > 24) messages.push('La cantidad de actividades puede requerir más de una página al imprimir; revise la vista previa del navegador antes de guardar el PDF.');
+        const banner = $('#validationBanner');
+        banner.classList.toggle('visible', Boolean(messages.length));
+        banner.innerHTML = messages.length ? `<strong>Revisión:</strong><span>${escapeHTML(messages.join(' '))}</span>` : '';
+      }
+
+      function updatePrintStyle(design) {
+        $('#dynamicPageStyle').textContent = `@page { size: ${design.pageSize} ${design.orientation}; margin: 8mm; }`;
+      }
+
+      function switchSection(id) {
+        $$('.panel-section').forEach(section => section.classList.toggle('active',section.id===id));
+        $$('[data-section-target]').forEach(button => button.classList.toggle('active',button.dataset.sectionTarget===id));
+        $('.panel-content').scrollTop = 0;
+      }
+
+      function addPhase() {
+        const project = activeProject();
+        project.phases.push({ id: uid('phase'), name: '', color: palette[project.phases.length % palette.length] });
+        saveState(); renderPhases(); renderTaskEditor(); queueRender();
+        setTimeout(() => { const inputs = $$('.phase-item input[type="text"]'); inputs.at(-1)?.focus(); },0);
+      }
+
+      function addTask() {
+        const project = activeProject();
+        if (!project.phases.length) { toast('Primero debe agregar una fase para organizar la actividad.','warning'); return; }
+        project.tasks.push({ id: uid('task'), phaseId: project.phases[0].id, name:'', responsible:'', initials:'', start:project.start || '', end:project.end || '', progress:0, status:'Pendiente', notes:'', customValues:{} });
+        saveState(); renderPhases(); renderTaskEditor(); queueRender();
+        setTimeout(() => $$('.task-name-input').at(-1)?.focus(),0);
+      }
+
+      function addCustomField() {
+        const project = activeProject();
+        project.customFields.push({ id: uid('field'), name:'', type:'text', role:'none', showEditor:true, showGantt:false, options:'' });
+        saveState(); renderCustomFields(); renderTaskEditor(); queueRender();
+      }
+
+      function createProject() {
+        const project = blankProject();
+        state.projects.push(project); state.activeProjectId = project.id; saveState(); syncAllControls(); switchSection('projectSection');
+        $('#projectTitle').focus(); toast('Se creó un proyecto vacío.','success');
+      }
+
+      function duplicateProject() {
+        const source = activeProject();
+        const copy = cloneProject(source);
+        state.projects.push(copy); state.activeProjectId=copy.id; saveState(); syncAllControls(); toast('El proyecto fue duplicado.','success');
+      }
+
+      function cloneProject(source) {
+        const copy = normalizeProject(JSON.parse(JSON.stringify(source)));
+        copy.id = uid('project'); copy.title = source.title ? `Copia de ${source.title}` : ''; copy.createdAt = new Date().toISOString(); copy.updatedAt = copy.createdAt;
+        copy.phases.forEach(p => { const old = p.id; const next = uid('phase'); copy.tasks.filter(t=>t.phaseId===old).forEach(t=>t.phaseId=next); p.id=next; });
+        copy.customFields.forEach(f => { const old=f.id, next=uid('field'); copy.tasks.forEach(t=>{ if (Object.prototype.hasOwnProperty.call(t.customValues,old)) { t.customValues[next]=t.customValues[old]; delete t.customValues[old]; } }); f.id=next; });
+        copy.tasks.forEach(t=>t.id=uid('task'));
+        return copy;
+      }
+
+      function deleteProject() {
+        const project = activeProject();
+        const name = project.title || 'este proyecto';
+        if (!confirm(`¿Desea eliminar ${name}? Esta acción no se puede deshacer.`)) return;
+        state.projects = state.projects.filter(p => p.id !== project.id);
+        if (!state.projects.length) state.projects=[blankProject()];
+        state.activeProjectId=state.projects[0].id; saveState(); syncAllControls(); toast('El proyecto fue eliminado.','success');
+      }
+
+      function fileSafeName(value) { return (value || 'Proyecto').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/gi,'_').replace(/^_|_$/g,'').slice(0,70) || 'Proyecto'; }
+      function downloadProject() {
+        try {
+          const payload = { application:'Generador de Carta Gantt', version:APP_VERSION, exportedAt:new Date().toISOString(), project:activeProject() };
+          const blob = new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
+          const url=URL.createObjectURL(blob), a=document.createElement('a'); a.href=url; a.download=`Carta_Gantt_${fileSafeName(activeProject().title)}.json`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+          toast('El respaldo del proyecto fue generado.','success');
+        } catch (error) { toast('No fue posible generar el respaldo. Revise el espacio disponible e inténtelo nuevamente.','error'); }
+      }
+
+      async function importProject(file) {
+        if (!file) return;
+        try {
+          if (file.size > 12*1024*1024) throw new Error('El archivo supera 12 MB.');
+          const text=await file.text(); const payload=JSON.parse(text); const raw=payload.project || payload;
+          if (!raw || typeof raw!=='object' || !Array.isArray(raw.tasks) || !Array.isArray(raw.phases)) throw new Error('La estructura no corresponde a un proyecto válido.');
+          const imported=normalizeProject(raw); imported.id=uid('project'); imported.title = imported.title || file.name.replace(/\.json$/i,'');
+          state.projects.push(imported); state.activeProjectId=imported.id; saveState(); syncAllControls(); toast('El proyecto fue importado correctamente.','success');
+        } catch (error) { toast(`No fue posible importar el proyecto. ${error.message || 'Verifique que sea un respaldo JSON generado por esta herramienta.'}`,'error',9000); }
+        finally { $('#importProjectInput').value=''; }
+      }
+
+      async function processLogo(file, property) {
+        if (!file) return;
+        if (!['image/png','image/jpeg','image/webp'].includes(file.type)) { toast('El logotipo debe corresponder a una imagen PNG, JPG o WebP.','error'); return; }
+        if (file.size > 5*1024*1024) { toast('El logotipo supera 5 MB. Reduzca el archivo e inténtelo nuevamente.','error'); return; }
+        try {
+          const source=await new Promise((resolve,reject)=>{ const reader=new FileReader(); reader.onerror=()=>reject(new Error('No se pudo leer la imagen.')); reader.onload=()=>resolve(reader.result); reader.readAsDataURL(file); });
+          const img=await new Promise((resolve,reject)=>{ const image=new Image(); image.onerror=()=>reject(new Error('La imagen no pudo abrirse.')); image.onload=()=>resolve(image); image.src=source; });
+          const maxW=900,maxH=320,ratio=Math.min(1,maxW/img.width,maxH/img.height),canvas=document.createElement('canvas'); canvas.width=Math.max(1,Math.round(img.width*ratio)); canvas.height=Math.max(1,Math.round(img.height*ratio));
+          canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+          activeProject()[property]=canvas.toDataURL('image/png',.9); saveState(); renderLogoEditors(); queueRender(); toast('El logotipo fue incorporado localmente.','success');
+        } catch (error) { toast(`No fue posible procesar el logotipo. ${error.message}`,'error'); }
+      }
+
+      async function processFont(file) {
+        if (!file) return;
+        if (!/\.woff2$/i.test(file.name) || !['font/woff2','application/octet-stream',''].includes(file.type)) { toast('La fuente debe estar en formato WOFF2.','error'); return; }
+        if (file.size > 1.5*1024*1024) { toast('La fuente supera 1,5 MB y podría impedir el guardado local. Utilice un archivo más liviano.','error'); return; }
+        try {
+          const data=await new Promise((resolve,reject)=>{ const reader=new FileReader(); reader.onerror=()=>reject(new Error('No se pudo leer la fuente.')); reader.onload=()=>resolve(reader.result); reader.readAsDataURL(file); });
+          const project=activeProject(); project.design.customFontData=data; project.design.customFontName=file.name; project.design.titleFont='Fuente personalizada'; project.design.bodyFont='Fuente personalizada'; saveState(); syncFontOptions(project); syncAllControls(); toast('La fuente personalizada fue incorporada.','success');
+        } catch (error) { toast(`No fue posible cargar la fuente. ${error.message}`,'error'); }
+        finally { $('#fontUpload').value=''; }
+      }
+
+      function resetDesign() {
+        if (!confirm('¿Desea restablecer la apariencia predeterminada? Los datos del proyecto no se modificarán.')) return;
+        activeProject().design=defaultDesign(); saveState(); syncAllControls(); toast('Se restableció el diseño predeterminado.','success');
+      }
+
+      function applyRecommendedContrast() {
+        const design = activeProject().design;
+        design.titleColor = readableTextColor(design.headerColor);
+        design.headerTextColor = readableTextColor(design.headerColor);
+        design.contentTextColor = readableTextColor(design.backgroundColor);
+        design.progressTextColor = readableTextColor(design.progressColor);
+        saveState(); syncAllControls(); toast('Se aplicaron colores de texto con contraste recomendado.','success');
+      }
+
+      function clearAll() {
+        if (!confirm('¿Desea eliminar todos los proyectos guardados en este navegador? Esta acción no se puede deshacer.')) return;
+        state.projects=[blankProject()]; state.activeProjectId=state.projects[0].id; try{localStorage.removeItem(STORAGE_KEY);}catch(error){} saveState(); syncAllControls(); switchSection('projectSection'); toast('La herramienta fue restablecida.','success');
+      }
+
+      function enterFinalView() { document.body.classList.add('final-mode'); $('#finalViewBtn').classList.add('hidden'); $('#backToEditBtn').classList.remove('hidden'); window.scrollTo(0,0); $('#backToEditBtn').focus(); }
+      function exitFinalView() { document.body.classList.remove('final-mode'); $('#finalViewBtn').classList.remove('hidden'); $('#backToEditBtn').classList.add('hidden'); $('#finalViewBtn').focus(); }
+      function printChart() {
+        const project=activeProject(), timeline=timelineFor(project);
+        if (!timeline.valid.length) { toast('No es posible exportar una carta Gantt sin actividades que tengan fechas válidas de inicio y término.','warning',8000); return; }
+        if (!project.title.trim()) { toast('Antes de exportar, ingrese el nombre del proyecto.','warning'); switchSection('projectSection'); $('#projectTitle').focus(); return; }
+        if (timeline.invalid.length && !confirm(`${timeline.invalid.length} ${timeline.invalid.length===1?'actividad será omitida':'actividades serán omitidas'} porque no tiene fechas válidas. ¿Desea continuar con la exportación?`)) return;
+        updatePrintStyle(project.design);
+        try { window.print(); } catch (error) { toast('El navegador no pudo abrir la vista de impresión. Use el menú del navegador y seleccione Imprimir.','error',9000); }
+      }
+
+      function handleMove(array,index,direction) {
+        const next=index+direction; if(next<0||next>=array.length)return; [array[index],array[next]]=[array[next],array[index]];
+      }
+
+      function bindEvents() {
+        $$('[data-section-target]').forEach(button=>button.addEventListener('click',()=>switchSection(button.dataset.sectionTarget)));
+        $$('[data-go-section]').forEach(button=>button.addEventListener('click',()=>switchSection(button.dataset.goSection)));
+        $('#projectSelector').addEventListener('change',event=>{state.activeProjectId=event.target.value;saveState();syncAllControls();});
+        $('#newProjectBtn').addEventListener('click',createProject);
+        $('#duplicateProjectBtn').addEventListener('click',duplicateProject);
+        $('#duplicateProjectDataBtn').addEventListener('click',duplicateProject);
+        $('#deleteProjectBtn').addEventListener('click',deleteProject);
+        $('#exportProjectBtn').addEventListener('click',downloadProject);
+        $('#exportProjectTopBtn').addEventListener('click',downloadProject);
+        $('#importProjectInput').addEventListener('change',e=>importProject(e.target.files[0]));
+        $('#clearAllBtn').addEventListener('click',clearAll);
+        $('#addPhaseBtn').addEventListener('click',addPhase);
+        $('#addTaskBtn').addEventListener('click',addTask);
+        $('#addCustomFieldBtn').addEventListener('click',addCustomField);
+        $('#resetDesignBtn').addEventListener('click',resetDesign);
+        $('#autoContrastBtn').addEventListener('click',applyRecommendedContrast);
+        $('#leftLogoInput').addEventListener('change',e=>processLogo(e.target.files[0],'leftLogo').finally(()=>e.target.value=''));
+        $('#rightLogoInput').addEventListener('change',e=>processLogo(e.target.files[0],'rightLogo').finally(()=>e.target.value=''));
+        $('#removeLeftLogo').addEventListener('click',()=>{activeProject().leftLogo='';saveState();renderLogoEditors();queueRender();});
+        $('#removeRightLogo').addEventListener('click',()=>{activeProject().rightLogo='';saveState();renderLogoEditors();queueRender();});
+        $('#fontUpload').addEventListener('change',e=>processFont(e.target.files[0]));
+        $('#removeFontBtn').addEventListener('click',()=>{const d=activeProject().design;d.customFontData='';d.customFontName='';if(d.titleFont==='Fuente personalizada')d.titleFont='Arial';if(d.bodyFont==='Fuente personalizada')d.bodyFont='Arial';saveState();syncAllControls();});
+        $('#finalViewBtn').addEventListener('click',enterFinalView);
+        $('#backToEditBtn').addEventListener('click',exitFinalView);
+        $('#printBtn').addEventListener('click',printChart);
+        $('#scaleToolbar').addEventListener('change',e=>{activeProject().design.scale=e.target.value;saveState();$('#scaleDesign').value=e.target.value;queueRender();});
+
+        document.addEventListener('input',event=>{
+          const el=event.target, project=activeProject();
+          if(el.dataset.projectField){project[el.dataset.projectField]=el.value;saveState();queueRender();if(el.dataset.projectField==='title')renderProjectSelectorLabel();return;}
+          if(el.dataset.designField){project.design[el.dataset.designField]=el.type==='checkbox'?el.checked:el.value;if(el.dataset.designField==='scale')$('#scaleToolbar').value=el.value;saveState();queueRender();return;}
+          const phaseRow=el.closest('[data-phase-id]');
+          if(phaseRow&&el.dataset.phaseField){const phase=project.phases.find(p=>p.id===phaseRow.dataset.phaseId);if(phase)phase[el.dataset.phaseField]=el.value;saveState();queueRender();return;}
+          const taskRow=el.closest('[data-task-id]');
+          if(taskRow&&el.dataset.taskField){const task=project.tasks.find(t=>t.id===taskRow.dataset.taskId);if(task){task[el.dataset.taskField]=el.dataset.taskField==='progress'?clamp(el.value,0,100):el.value;saveState();queueRender();}return;}
+          if(el.dataset.customValue){const task=project.tasks.find(t=>t.id===el.dataset.taskId);if(task){task.customValues[el.dataset.customValue]=el.value;saveState();queueRender();}return;}
+          const fieldRow=el.closest('[data-custom-field-id]');
+          if(fieldRow&&el.dataset.customFieldProp){const field=project.customFields.find(f=>f.id===fieldRow.dataset.customFieldId);if(field){field[el.dataset.customFieldProp]=el.type==='checkbox'?el.checked:el.value;enforceUniqueRole(field,project);saveState();queueRender();}return;}
+        });
+
+        document.addEventListener('change',event=>{
+          const el=event.target;
+          if(el.dataset.designField||el.dataset.taskField||el.dataset.phaseField||el.dataset.customValue){queueRender();}
+          if(el.dataset.customFieldProp){renderCustomFields();renderTaskEditor();queueRender();}
+        });
+
+        document.addEventListener('click',event=>{
+          const phaseButton=event.target.closest('[data-phase-action]');
+          if(phaseButton){const project=activeProject(),row=phaseButton.closest('[data-phase-id]'),index=project.phases.findIndex(p=>p.id===row.dataset.phaseId),action=phaseButton.dataset.phaseAction;
+            if(action==='delete'){const phase=project.phases[index],count=project.tasks.filter(t=>t.phaseId===phase.id).length;if(count&& !confirm(`La fase contiene ${count} ${count===1?'actividad':'actividades'}. Al eliminarla también se eliminarán. ¿Desea continuar?`))return;project.tasks=project.tasks.filter(t=>t.phaseId!==phase.id);project.phases.splice(index,1);}else handleMove(project.phases,index,action==='up'?-1:1);saveState();renderPhases();renderTaskEditor();queueRender();return;}
+          const taskButton=event.target.closest('[data-task-action]');
+          if(taskButton){const project=activeProject(),row=taskButton.closest('[data-task-id]'),index=project.tasks.findIndex(t=>t.id===row.dataset.taskId),action=taskButton.dataset.taskAction;
+            if(action==='delete')project.tasks.splice(index,1);else if(action==='duplicate'){const copy=JSON.parse(JSON.stringify(project.tasks[index]));copy.id=uid('task');copy.name=copy.name?`Copia de ${copy.name}`:'';project.tasks.splice(index+1,0,copy);}else handleMove(project.tasks,index,action==='up'?-1:1);saveState();renderPhases();renderTaskEditor();queueRender();return;}
+          const fieldButton=event.target.closest('[data-custom-field-action]');
+          if(fieldButton){const project=activeProject(),row=fieldButton.closest('[data-custom-field-id]'),index=project.customFields.findIndex(f=>f.id===row.dataset.customFieldId),action=fieldButton.dataset.customFieldAction;
+            if(action==='delete'){const id=project.customFields[index].id;project.customFields.splice(index,1);project.tasks.forEach(t=>delete t.customValues[id]);}else handleMove(project.customFields,index,action==='up'?-1:1);saveState();renderCustomFields();renderTaskEditor();queueRender();}
+        });
+
+        document.addEventListener('keydown',event=>{if(event.key==='Escape'&&document.body.classList.contains('final-mode'))exitFinalView();});
+      }
+
+      function enforceUniqueRole(changed, project) {
+        if(changed.role==='none')return;
+        project.customFields.forEach(field=>{if(field.id!==changed.id&&field.role===changed.role)field.role='none';});
+        if(changed.role==='start'||changed.role==='end')changed.type='date';
+        if(changed.role==='progress')changed.type='percentage';
+      }
+
+      function renderProjectSelectorLabel() {
+        const project=activeProject(),option=$(`#projectSelector option[value="${CSS.escape(project.id)}"]`),index=state.projects.indexOf(project);
+        if(option)option.textContent=project.title.trim()||`Proyecto ${index+1} sin nombre`;
+      }
+
+      function init() {
+        setupFontSelects(); loadState(); bindEvents(); syncAllControls();
+        window.__ganttApp = { getState:()=>JSON.parse(JSON.stringify(state)), getActiveProject:()=>JSON.parse(JSON.stringify(activeProject())), calculateOverallProgress:()=>calculateOverallProgress(activeProject()), render:renderPreview };
+      }
+
+      globalThis.GanttCore = { blankProject, normalizeProject, cloneProject, readableTextColor, calculateOverallProgress, timelineFor, buildSegments, taskDates, parseDate, formatDate };
+      if (typeof document !== 'undefined') init();
+    })();
+  </script>
+</body>
+</html>
